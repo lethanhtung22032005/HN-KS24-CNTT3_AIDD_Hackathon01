@@ -3,7 +3,7 @@
 - **Mã đề:** 01
 - **Họ và tên:** Lê Thanh Tùng
 - **Lớp:** HN-KS24-CNTT3
-- **Link repository GitHub:**
+- **Link repository GitHub:** https://github.com/lethanhtung22032005/HN-KS24-CNTT3_AIDD_Hackathon01
 - **Hệ điều hành:** Windows 11
 - **Phiên bản Java, Node.js:** Java 17.0.21 (Temurin), Node.js 24.11.1
 
