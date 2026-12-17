@@ -9,5 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface StayRepository extends JpaRepository<Stay, Long> {
   List<Stay> findAllByOrderByIdAsc();
+  List<Stay> findByStatusAndCompletedDate(StayStatus status, LocalDate completedDate);
   long countByCheckInDateAndKennelTypeAndStatus(LocalDate checkInDate, KennelType kennelType, StayStatus status);
 }

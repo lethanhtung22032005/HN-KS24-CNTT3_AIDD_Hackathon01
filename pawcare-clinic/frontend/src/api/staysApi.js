@@ -48,3 +48,11 @@ export function rescheduleStay(id, newDate) {
 export async function fetchHistory(id) {
   return parseResponse(await fetch(`/api/stays/${id}/history`));
 }
+
+export function completeStay(id, loyaltyCode) {
+  return postJson(`/api/stays/${id}/complete`, { loyaltyCode });
+}
+
+export async function fetchDailyReport(date) {
+  return parseResponse(await fetch(`/api/reports/daily?date=${encodeURIComponent(date)}`));
+}

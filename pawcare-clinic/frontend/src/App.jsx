@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
   cancelStay,
+  completeStay,
   createStay,
+  fetchDailyReport,
   fetchHealth,
   fetchHistory,
   fetchStays,
@@ -16,6 +18,8 @@ const INITIAL_FORM = {
   nights: 2,
 };
 
+const money = (value) => value.toLocaleString("vi-VN");
+
 export default function App() {
   const [today, setToday] = useState("...");
   const [stays, setStays] = useState([]);
@@ -24,6 +28,9 @@ export default function App() {
   const [petNameFilter, setPetNameFilter] = useState("");
   const [reschedule, setReschedule] = useState(null); // { stay, newDate }
   const [history, setHistory] = useState(null); // { stayId, items }
+  const [completion, setCompletion] = useState(null); // { stay, loyaltyCode }
+  const [reportDate, setReportDate] = useState("2026-12-19");
+  const [report, setReport] = useState(null);
   const [banner, setBanner] = useState(null);
 
   async function refreshList(nextStatus = statusFilter) {
@@ -85,6 +92,34 @@ export default function App() {
       const data = await fetchHistory(stayId);
       setHistory({ stayId, items: data.history });
     } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleComplete(event) {
+    event.preventDefault();
+    const { stay, loyaltyCode } = completion;
+    try {
+      const data = await completeStay(stay.id, loyaltyCode);
+      setBanner({
+        type: "ok",
+        text: `Đã hoàn tất đơn #${stay.id}: giảm ${money(data.stay.discount)}, thực thu ${money(data.stay.finalAmount)} VND`,
+      });
+      setCompletion(null);
+      setReport(null);
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleReport(event) {
+    event.preventDefault();
+    try {
+      setReport(await fetchDailyReport(reportDate));
+      setBanner(null);
+    } catch (err) {
+      setReport(null);
       setBanner({ type: "err", text: err.message });
     }
   }
@@ -175,6 +210,23 @@ export default function App() {
           </form>
         )}
 
+        {completion && (
+          <form className="filter-row" onSubmit={handleComplete}>
+            <span>
+              Hoàn tất đơn #{completion.stay.id} ({completion.stay.petName}, {completion.stay.nights} đêm)
+            </span>
+            <input
+              placeholder="Mã ưu đãi (không bắt buộc)"
+              value={completion.loyaltyCode}
+              onChange={(e) => setCompletion({ ...completion, loyaltyCode: e.target.value })}
+            />
+            <button type="submit">Xác nhận hoàn tất</button>
+            <button type="button" className="secondary" onClick={() => setCompletion(null)}>
+              Đóng
+            </button>
+          </form>
+        )}
+
         {history && (
           <div>
             <h4>
@@ -247,6 +299,9 @@ export default function App() {
                       <button type="button" onClick={() => setReschedule({ stay, newDate: "" })}>
                         Đổi ngày
                       </button>
+                      <button type="button" onClick={() => setCompletion({ stay, loyaltyCode: "" })}>
+                        Hoàn tất
+                      </button>
                       <button type="button" className="secondary" onClick={() => handleCancel(stay)}>
                         Huỷ
                       </button>
@@ -260,6 +315,57 @@ export default function App() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="card">
+        <h3>Báo cáo công suất và doanh thu theo ngày</h3>
+        <form className="filter-row" onSubmit={handleReport}>
+          <input type="date" aria-label="Ngày báo cáo" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+          <button type="submit">Xem báo cáo</button>
+        </form>
+        {report && (
+          <>
+            <h4>Ngày {report.date}</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>Loại chuồng</th>
+                  <th>Đã đặt</th>
+                  <th>Còn trống</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(report.capacity).map(([type, usage]) => (
+                  <tr key={type}>
+                    <td>{type}</td>
+                    <td>{usage.booked}</td>
+                    <td>{usage.available}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <table>
+              <thead>
+                <tr>
+                  <th>Số đơn hoàn tất</th>
+                  <th>Tổng tiền phòng</th>
+                  <th>Tổng phí đổi</th>
+                  <th>Tổng giảm giá</th>
+                  <th>Thực thu</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>{report.revenue.count}</td>
+                  <td>{money(report.revenue.totalPrice)}</td>
+                  <td>{money(report.revenue.totalFee)}</td>
+                  <td>{money(report.revenue.discount)}</td>
+                  <td>{money(report.revenue.finalAmount)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </>
+        )}
       </div>
     </div>
   );

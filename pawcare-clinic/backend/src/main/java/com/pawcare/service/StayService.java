@@ -1,6 +1,7 @@
 package com.pawcare.service;
 
 import com.pawcare.dto.CreateStayRequest;
+import com.pawcare.dto.DailyReport;
 import com.pawcare.dto.RescheduleResponse;
 import com.pawcare.exception.ApiException;
 import com.pawcare.model.KennelType;
@@ -23,6 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class StayService {
   public static final int MAX_CAPACITY_PER_TYPE = 4;
   public static final int MAX_RESCHEDULES = 2;
+  private static final String LOYALTY_CODE = "PAW10";
+  private static final int LOYALTY_MIN_NIGHTS = 2;
+  private static final int LOYALTY_PERCENT = 10;
+  private static final int LOYALTY_MAX_DISCOUNT = 100_000;
 
   private final StayRepository stayRepository;
   private final RescheduleHistoryRepository historyRepository;
@@ -144,6 +149,54 @@ public class StayService {
     if (used >= MAX_CAPACITY_PER_TYPE) {
       throw new ApiException(HttpStatus.CONFLICT, "No available kennels for this date");
     }
+  }
+
+  @Transactional
+  public Stay completeStay(Long stayId, String loyaltyCode) {
+    Stay stay = findBookedStay(stayId);
+    LocalDate today = getToday();
+    if (stay.getCheckInDate().isAfter(today)) {
+      throw new ApiException(HttpStatus.CONFLICT, "Check-in date has not arrived yet");
+    }
+    int discount = loyaltyDiscount(stay, loyaltyCode);
+    stay.setDiscount(discount);
+    stay.setFinalAmount(stay.getTotalPrice() + stay.getTotalFee() - discount);
+    stay.setStatus(StayStatus.COMPLETED);
+    stay.setCompletedDate(today);
+    return stayRepository.save(stay);
+  }
+
+  private int loyaltyDiscount(Stay stay, String loyaltyCode) {
+    String code = loyaltyCode == null ? "" : loyaltyCode.strip();
+    if (code.isEmpty()) {
+      return 0;
+    }
+    if (!LOYALTY_CODE.equals(code)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid loyalty code");
+    }
+    if (stay.getNights() < LOYALTY_MIN_NIGHTS) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "PAW10 requires at least 2 nights");
+    }
+    return Math.min(percentOf(stay.getTotalPrice(), LOYALTY_PERCENT), LOYALTY_MAX_DISCOUNT);
+  }
+
+  public DailyReport dailyReport(String rawDate) {
+    LocalDate date = parseStrictDate(rawDate, "date");
+    List<Stay> completed = stayRepository.findByStatusAndCompletedDate(StayStatus.COMPLETED, date);
+    return new DailyReport(
+        date,
+        new DailyReport.Capacity(kennelUsage(date, KennelType.SMALL), kennelUsage(date, KennelType.LARGE)),
+        new DailyReport.Revenue(
+            completed.size(),
+            completed.stream().mapToLong(Stay::getTotalPrice).sum(),
+            completed.stream().mapToLong(Stay::getTotalFee).sum(),
+            completed.stream().mapToLong(Stay::getDiscount).sum(),
+            completed.stream().mapToLong(Stay::getFinalAmount).sum()));
+  }
+
+  private DailyReport.KennelUsage kennelUsage(LocalDate date, KennelType kennelType) {
+    long booked = stayRepository.countByCheckInDateAndKennelTypeAndStatus(date, kennelType, StayStatus.BOOKED);
+    return new DailyReport.KennelUsage(booked, Math.max(0, MAX_CAPACITY_PER_TYPE - booked));
   }
 
   public Stay createStay(CreateStayRequest request) {
