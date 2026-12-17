@@ -284,5 +284,53 @@ GET /api/reports/daily?date=2026-02-31
 Dán kết quả `git log --oneline`, `git diff --stat <commit đầu> HEAD`, `git status` và `npm run build` (trong `frontend/`). Ghi 1–2 câu nhận xét: có tệp nào bị sửa ngoài phạm vi không.
 
 ```text
-(Dán kết quả tại đây)
+$ git log --oneline
+a3dadb3 docs: record run evidence and review of agent diff
+ee5128e feat: complete stay with loyalty code and daily report (4.3)
+4ce603e feat: reschedule check-in date with fee and history (4.2)
+50d0fdf feat: filter by pet name, reject invalid status, cancel stay (4.1)
+5ca2792 docs: add agent conventions, spec and plan
+ed1520a chore: add original starter-kit
+
+$ git diff --stat ed1520a HEAD
+AGENTS.md                                          |  22 ++
+ docs/plan.md                                       |  11 +
+ docs/spec.md                                       |  39 ++++
+ .../com/pawcare/controller/ReportController.java   |  23 ++
+ .../com/pawcare/controller/StayController.java     |  32 ++-
+ .../java/com/pawcare/dto/CompleteStayRequest.java  |   3 +
+ .../src/main/java/com/pawcare/dto/DailyReport.java |  11 +
+ .../java/com/pawcare/dto/RescheduleRequest.java    |   3 +
+ .../java/com/pawcare/dto/RescheduleResponse.java   |   7 +
+ .../pawcare/exception/GlobalExceptionHandler.java  |   6 +
+ .../java/com/pawcare/model/RescheduleHistory.java  |  49 +++++
+ .../repository/RescheduleHistoryRepository.java    |   9 +
+ .../com/pawcare/repository/StayRepository.java     |   1 +
+ .../main/java/com/pawcare/service/StayService.java | 158 +++++++++++++-
+ pawcare-clinic/frontend/index.html                 |   1 +
+ pawcare-clinic/frontend/src/App.jsx                | 232 +++++++++++++++++++-
+ pawcare-clinic/frontend/src/api/staysApi.js        |  38 +++-
+ pawcare-clinic/frontend/src/styles.css             |   1 +
+ submission.md                                      | 236 +++++++++++++++++++--
+ 19 files changed, 854 insertions(+), 28 deletions(-)
+
+$ git status
+On branch main
+nothing to commit, working tree clean
+
+$ npm run build
+> pawcare-frontend@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 32 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.46 kB │ gzip:  0.30 kB
+dist/assets/index-Ct7n43G1.css    1.00 kB │ gzip:  0.49 kB
+dist/assets/index-b9HypkLM.js   151.55 kB │ gzip: 48.43 kB
+✓ built in 921ms
+
+Nhận xét: chỉ sửa mã backend/frontend phục vụ 4.1–4.3, thêm tài liệu và điền phiếu. init.sql, .env, sample-agent.diff, build.gradle và package.json không đổi. index.html thêm một dòng favicon rỗng để console không còn lỗi 404.
 ```
