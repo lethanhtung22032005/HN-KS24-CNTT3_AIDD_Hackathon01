@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { cancelStay, createStay, fetchHealth, fetchStays } from "./api/staysApi";
+import {
+  cancelStay,
+  createStay,
+  fetchHealth,
+  fetchHistory,
+  fetchStays,
+  rescheduleStay,
+} from "./api/staysApi";
 
 const INITIAL_FORM = {
   petName: "",
@@ -15,6 +22,8 @@ export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [statusFilter, setStatusFilter] = useState("");
   const [petNameFilter, setPetNameFilter] = useState("");
+  const [reschedule, setReschedule] = useState(null); // { stay, newDate }
+  const [history, setHistory] = useState(null); // { stayId, items }
   const [banner, setBanner] = useState(null);
 
   async function refreshList(nextStatus = statusFilter) {
@@ -55,6 +64,29 @@ export default function App() {
       setBanner({ type: "err", text: err.message });
     }
     await refreshList();
+  }
+
+  async function handleReschedule(event) {
+    event.preventDefault();
+    const { stay, newDate } = reschedule;
+    try {
+      const data = await rescheduleStay(stay.id, newDate);
+      setBanner({ type: "ok", text: `Đã đổi ngày đơn #${stay.id}, phí lần này: ${data.fee.toLocaleString("vi-VN")} VND` });
+      setHistory({ stayId: stay.id, items: data.history });
+      setReschedule(null);
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function showHistory(stayId) {
+    try {
+      const data = await fetchHistory(stayId);
+      setHistory({ stayId, items: data.history });
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
   }
 
   return (
@@ -124,6 +156,62 @@ export default function App() {
           </button>
         </div>
 
+        {reschedule && (
+          <form className="filter-row" onSubmit={handleReschedule}>
+            <span>
+              Đổi ngày đơn #{reschedule.stay.id} ({reschedule.stay.petName}), hiện tại {reschedule.stay.checkInDate}
+            </span>
+            <input
+              type="date"
+              aria-label="Ngày mới"
+              value={reschedule.newDate}
+              onChange={(e) => setReschedule({ ...reschedule, newDate: e.target.value })}
+              required
+            />
+            <button type="submit">Xác nhận đổi</button>
+            <button type="button" className="secondary" onClick={() => setReschedule(null)}>
+              Đóng
+            </button>
+          </form>
+        )}
+
+        {history && (
+          <div>
+            <h4>
+              Lịch sử đổi lịch đơn #{history.stayId}{" "}
+              <button type="button" className="secondary" onClick={() => setHistory(null)}>
+                Đóng
+              </button>
+            </h4>
+            {history.items.length === 0 ? (
+              <p>Chưa có lần đổi nào được ghi lại.</p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ngày cũ</th>
+                    <th>Ngày mới</th>
+                    <th>Báo trước (ngày)</th>
+                    <th>Phí</th>
+                    <th>Ngày thực hiện</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.items.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.oldDate}</td>
+                      <td>{item.newDate}</td>
+                      <td>{item.daysNotice}</td>
+                      <td>{item.fee.toLocaleString("vi-VN")}</td>
+                      <td>{item.changedOn}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
         <table>
           <thead>
             <tr>
@@ -155,10 +243,18 @@ export default function App() {
                 <td>{stay.status}</td>
                 <td className="actions">
                   {stay.status === "BOOKED" && (
-                    <button type="button" className="secondary" onClick={() => handleCancel(stay)}>
-                      Huỷ
-                    </button>
+                    <>
+                      <button type="button" onClick={() => setReschedule({ stay, newDate: "" })}>
+                        Đổi ngày
+                      </button>
+                      <button type="button" className="secondary" onClick={() => handleCancel(stay)}>
+                        Huỷ
+                      </button>
+                    </>
                   )}
+                  <button type="button" className="secondary" onClick={() => showHistory(stay.id)}>
+                    Lịch sử
+                  </button>
                 </td>
               </tr>
             ))}

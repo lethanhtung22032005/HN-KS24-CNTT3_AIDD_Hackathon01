@@ -40,3 +40,11 @@ export async function createStay(payload) {
     })
   );
 }
+
+export function rescheduleStay(id, newDate) {
+  return postJson(`/api/stays/${id}/reschedule`, { newDate });
+}
+
+export async function fetchHistory(id) {
+  return parseResponse(await fetch(`/api/stays/${id}/history`));
+}
