@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createStay, fetchHealth, fetchStays } from "./api/staysApi";
+import { cancelStay, createStay, fetchHealth, fetchStays } from "./api/staysApi";
 
 const INITIAL_FORM = {
   petName: "",
@@ -14,13 +14,14 @@ export default function App() {
   const [stays, setStays] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [statusFilter, setStatusFilter] = useState("");
+  const [petNameFilter, setPetNameFilter] = useState("");
   const [banner, setBanner] = useState(null);
 
   async function refreshList(nextStatus = statusFilter) {
     try {
       const [healthData, staysData] = await Promise.all([
         fetchHealth(),
-        fetchStays({ status: nextStatus }),
+        fetchStays({ status: nextStatus, petName: petNameFilter }),
       ]);
       setToday(healthData.today);
       setStays(staysData.stays);
@@ -43,6 +44,17 @@ export default function App() {
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
+  }
+
+  async function handleCancel(stay) {
+    if (!window.confirm(`Huỷ đơn #${stay.id} của ${stay.petName}?`)) return;
+    try {
+      await cancelStay(stay.id);
+      setBanner({ type: "ok", text: `Đã huỷ đơn #${stay.id}` });
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+    await refreshList();
   }
 
   return (
@@ -95,6 +107,12 @@ export default function App() {
       <div className="card">
         <h3>Danh sách đơn lưu trú</h3>
         <div className="filter-row">
+          <input
+            placeholder="Tìm theo tên thú cưng..."
+            value={petNameFilter}
+            onChange={(e) => setPetNameFilter(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && refreshList()}
+          />
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             <option value="BOOKED">BOOKED</option>
@@ -119,6 +137,7 @@ export default function App() {
               <th>Phí đổi</th>
               <th>Số lần đổi</th>
               <th>Trạng thái</th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -134,6 +153,13 @@ export default function App() {
                 <td>{(stay.totalFee || 0).toLocaleString("vi-VN")}</td>
                 <td>{stay.rescheduleCount || 0}</td>
                 <td>{stay.status}</td>
+                <td className="actions">
+                  {stay.status === "BOOKED" && (
+                    <button type="button" className="secondary" onClick={() => handleCancel(stay)}>
+                      Huỷ
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

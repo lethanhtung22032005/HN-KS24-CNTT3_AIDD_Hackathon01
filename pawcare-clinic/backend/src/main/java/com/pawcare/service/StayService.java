@@ -9,9 +9,11 @@ import com.pawcare.repository.StayRepository;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StayService {
@@ -42,13 +44,47 @@ public class StayService {
     }
   }
 
-  public List<Stay> listStays(String statusFilter) {
+  public List<Stay> listStays(String statusFilter, String petName) {
     List<Stay> stays = stayRepository.findAllByOrderByIdAsc();
     if (statusFilter != null && !statusFilter.isEmpty()) {
-      StayStatus targetStatus = StayStatus.valueOf(statusFilter);
+      StayStatus targetStatus = parseStatus(statusFilter);
       stays = stays.stream().filter(stay -> stay.getStatus() == targetStatus).toList();
     }
+    String keyword = petName == null ? "" : petName.strip().toLowerCase(Locale.ROOT);
+    if (!keyword.isEmpty()) {
+      stays = stays.stream()
+          .filter(stay -> stay.getPetName().toLowerCase(Locale.ROOT).contains(keyword))
+          .toList();
+    }
     return stays;
+  }
+
+  private StayStatus parseStatus(String raw) {
+    try {
+      return StayStatus.valueOf(raw);
+    } catch (IllegalArgumentException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "status must be BOOKED, CANCELLED or COMPLETED");
+    }
+  }
+
+  private Stay findBookedStay(Long stayId) {
+    Stay stay = findStay(stayId);
+    if (stay.getStatus() != StayStatus.BOOKED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be changed");
+    }
+    return stay;
+  }
+
+  private Stay findStay(Long stayId) {
+    return stayRepository.findById(stayId)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stay not found"));
+  }
+
+  @Transactional
+  public Stay cancelStay(Long stayId) {
+    Stay stay = findBookedStay(stayId);
+    stay.setStatus(StayStatus.CANCELLED);
+    return stayRepository.save(stay);
   }
 
   public Stay createStay(CreateStayRequest request) {
